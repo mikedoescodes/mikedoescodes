@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# .githooks/pre-push
+#
+# Runs automatically on every `git push` (once core.hooksPath is set — see
+# mikedoescodes/README.md). Detects changes that might matter to shared
+# conventions and logs them to mikedoescodes/PENDING_REVIEW.md.
+#
+# Deliberately does NOT edit CONVENTIONS.md directly and never blocks the
+# push — it only queues candidates for a quick human/agent review later.
+# Plain bash + git + node, nothing tool-specific, works on any machine.
+
+set -euo pipefail
+
+STANDARDS_DIR="../mikedoescodes"   # adjust if your repo layout differs
+PENDING_FILE="$STANDARDS_DIR/PENDING_REVIEW.md"
+
+# If mikedoescodes isn't checked out as a sibling here, skip quietly —
+# don't block a push over missing optional tooling.
+[ -d "$STANDARDS_DIR" ] || exit 0
+
+REPO_NAME=$(basename "$(git rev-parse --show-toplevel)")
+REMOTE_BRANCH=$(git rev-parse --abbrev-ref --symbolic-full-name @{u} 2>/dev/null || echo "")
+[ -n "$REMOTE_BRANCH" ] || exit 0   # no upstream yet, nothing to diff against
+
+CHANGED=$(git diff --name-only "$REMOTE_BRANCH"..HEAD || true)
+
+log_candidate() {
+  {
+    echo ""
+    echo "- **[$REPO_NAME]** $1 _(queued $(date -u +%Y-%m-%dT%H:%MZ))_"
+  } >> "$PENDING_FILE"
+}
+
+# 1. New dependencies added this push
+if echo "$CHANGED" | grep -q "^package.json$" && [ -f package.json ]; then
+  OLD_DEPS=$(git show "$REMOTE_BRANCH":package.json 2>/dev/null | node -e "
+    let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{
+      try{const p=JSON.parse(d);console.log(Object.keys({...p.dependencies,...p.devDependencies}).join('\n'))}
+      catch(e){}
+    })") || OLD_DEPS=""
+  NEW_DEPS=$(node -e "
+    const p=require('./package.json');
+    console.log(Object.keys({...p.dependencies,...p.devDependencies}).join('\n'))")
+  ADDED=$(comm -13 <(echo "$OLD_DEPS" | sort) <(echo "$NEW_DEPS" | sort) || true)
+  while IFS= read -r dep; do
+    [ -n "$dep" ] && log_candidate "New dependency added: \`$dep\` — confirm if this should become a default in CONVENTIONS.md, or if it's repo-specific."
+  done <<< "$ADDED"
+fi
+
+# 2. Shared component changes — adjust the pattern to match where your
+#    actual shared footer/component files live in this repo.
+if echo "$CHANGED" | grep -qE "components/(Footer|SharedFooter)"; then
+  log_candidate "Shared footer component was modified — check whether CONVENTIONS.md's shared-component note still matches, and whether this change should propagate to other repos."
+fi
+
+exit 0
