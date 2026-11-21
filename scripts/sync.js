@@ -19,6 +19,12 @@ const projects = JSON.parse(fs.readFileSync(path.join(standardsDir, 'projects.js
 const block = `${START}\n\n${conventions}\n\n${END}`;
 
 for (const project of projects) {
+  // A repo listed here but not checked out on this machine used to crash
+  // the whole run on the first write, before any later repo was synced.
+  if (!fs.existsSync(project.path)) {
+    console.warn(`Skipped: ${project.name} - ${project.path} not found`);
+    continue;
+  }
   const agentsPath = path.join(project.path, 'AGENTS.md');
 
   let existing = '';

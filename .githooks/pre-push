@@ -53,4 +53,40 @@ if echo "$CHANGED" | grep -qE "components/(Footer|SharedFooter)"; then
   log_candidate "Shared footer component was modified — check whether CONVENTIONS.md's shared-component note still matches, and whether this change should propagate to other repos."
 fi
 
+# 3. Auto-update this project's own section in PROJECTS.md — deterministic,
+#    no judgment call needed, safe to write every push.
+PROJECTS_FILE="$STANDARDS_DIR/PROJECTS.md"
+if [ -f package.json ] && [ -f "$PROJECTS_FILE" ]; then
+  SUMMARY=$(node -e "
+    const p = require('./package.json');
+    const deps = Object.keys({...p.dependencies, ...p.devDependencies}).sort();
+    console.log('- **Updated:** $(date -u +%Y-%m-%d)');
+    console.log('- **Key dependencies:**', deps.slice(0, 25).join(', ') || 'none listed');
+  ")
+  MARKER="<!-- PROJECT: $REPO_NAME -->"
+  if grep -q "$MARKER" "$PROJECTS_FILE"; then
+    node -e "
+      const fs = require('fs');
+      const file = '$PROJECTS_FILE';
+      const marker = '$MARKER';
+      const summary = \`$SUMMARY\`;
+      const lines = fs.readFileSync(file, 'utf8').split('\n');
+      const start = lines.findIndex(l => l.trim() === marker);
+      if (start !== -1) {
+        let end = start + 1;
+        while (end < lines.length && !lines[end].trim().startsWith('<!-- PROJECT:')) end++;
+        const newBlock = [lines[start], ...summary.split('\n'), ''];
+        lines.splice(start, end - start, ...newBlock);
+        fs.writeFileSync(file, lines.join('\n'));
+      }
+    "
+  else
+    {
+      echo ""
+      echo "$MARKER"
+      echo "$SUMMARY"
+    } >> "$PROJECTS_FILE"
+  fi
+fi
+
 exit 0

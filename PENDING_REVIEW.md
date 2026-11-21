@@ -8,3 +8,9 @@ a new default into CONVENTIONS.md, delete the entry here once handled, then run
 `node scripts/sync.js` if CONVENTIONS.md changed.
 
 ---
+
+
+- **[whereandwhen]** Shared footer component was modified — check whether CONVENTIONS.md's shared-component note still matches, and whether this change should propagate to other repos. _(queued 2026-10-27T01:41Z)_
+
+- **[whereandwhen]** Shared footer component was modified — check whether CONVENTIONS.md's shared-component note still matches, and whether this change should propagate to other repos. _(queued 2026-10-27T01:58Z)_
+
