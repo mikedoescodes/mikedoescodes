@@ -20,13 +20,6 @@ agents already read automatically at the start of a session.
 3. Add repo-specific plans/notes below the marked block in that repo's AGENTS.md, same as
    always.
 
-## How review actually happens (no dedicated "standards session" needed)
-The triage instruction lives inside CONVENTIONS.md itself, so it's synced into every project's
-AGENTS.md automatically. That means it's live at the start of *any* normal work session, in
-any repo — an agent checks PENDING_REVIEW.md, quietly promotes the obvious stuff, and only
-flags you for the genuinely ambiguous cases. You never have to set aside time for this on
-purpose; it rides along with whatever you were already doing.
-
 ## Why this shape
 - **Not tool-specific**: AGENTS.md is a convention read by multiple coding agents, not one
   vendor's config file.
@@ -34,20 +27,14 @@ purpose; it rides along with whatever you were already doing.
 - **No silent drift**: the marked block makes it obvious what's shared vs. repo-specific, and
   re-running sync.js after a CONVENTIONS.md change keeps every repo current in one command.
 
-## Automatic detection on push (one-time setup per project)
-Each project repo should point git at the versioned hooks folder so detection runs on every
-push, on any machine, regardless of which coding tool you're using:
+## The pre-push hook (one-time setup per project)
+`scripts/sync.js` copies `.githooks/pre-push` into each project and points git at it
+(`git config core.hooksPath .githooks`). On every push it rewrites that project's section of
+`PROJECTS.md` (its dependency list) and does nothing else; it never blocks a push.
 
-```
-git config core.hooksPath .githooks
-```
-
-Copy `.githooks/pre-push` from this repo into each project (or have `scripts/sync.js` do it —
-see below). It never edits CONVENTIONS.md or blocks a push; it only appends candidates to
-`PENDING_REVIEW.md` here when it notices a new dependency or a change to a shared component.
-Promoting a candidate into an actual convention is still a deliberate, quick step — that's
-intentional, so the source of truth doesn't fill with noise from one-off or experimental
-changes.
+Until 2026-12-08 it also queued "new dependency" and "shared footer changed" lines in a
+`PENDING_REVIEW.md` for agents to triage at session start. That was retired: the queue only
+collected noise, and the Hub (`../hub`) is where cross-project attention goes.
 
 ## Later, optional
 Wire `scripts/sync.js` into a GitHub Action in this repo that runs on push and opens a PR
